@@ -18,6 +18,7 @@ const schemaName = "tools"
 type Handler struct{}
 type Schema struct {
 	Name          string         `json:"schema"`
+	Schemas       []string       `json:"schemas"`
 	Tables        []Table        `json:"tables"`
 	Relationships []Relationship `json:"relationships"`
 }
@@ -62,12 +63,40 @@ func (Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close(ctx)
-	result, err := readSchema(ctx, conn)
+	schema := strings.TrimSpace(r.URL.Query().Get("schema"))
+	if schema == "" {
+		schema = schemaName
+	}
+	if len(schema) > 63 {
+		writeError(w, http.StatusBadRequest, "invalid_schema", "Nama schema melebihi batas identifier PostgreSQL.")
+		return
+	}
+	result, err := readSchema(ctx, conn, schema)
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "schema_read_failed", err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+func listSchemas(ctx context.Context, conn *pgx.Conn) ([]string, error) {
+	rows, err := conn.Query(ctx, `SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT LIKE 'pg_%' AND schema_name <> 'information_schema' ORDER BY schema_name`)
+	if err != nil {
+		return nil, errors.New("Tidak dapat membaca daftar schema PostgreSQL.")
+	}
+	defer rows.Close()
+	result := []string{}
+	for rows.Next() {
+		var schema string
+		if err := rows.Scan(&schema); err != nil {
+			return nil, errors.New("Nama schema tidak dapat diproses.")
+		}
+		result = append(result, schema)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New("Gagal membaca daftar schema PostgreSQL.")
+	}
+	return result, nil
 }
 
 func connect(ctx context.Context) (*pgx.Conn, error) {
@@ -86,8 +115,12 @@ func connect(ctx context.Context) (*pgx.Conn, error) {
 	return conn, nil
 }
 
-func readSchema(ctx context.Context, conn *pgx.Conn) (Schema, error) {
-	result := Schema{Name: schemaName, Tables: []Table{}, Relationships: []Relationship{}}
+func readSchema(ctx context.Context, conn *pgx.Conn, schemaName string) (Schema, error) {
+	availableSchemas, err := listSchemas(ctx, conn)
+	if err != nil {
+		return Schema{}, err
+	}
+	result := Schema{Name: schemaName, Schemas: availableSchemas, Tables: []Table{}, Relationships: []Relationship{}}
 	tables := make(map[string]int)
 	rows, err := conn.Query(ctx, `
 		SELECT t.table_name, COALESCE(obj_description(format('%I.%I', t.table_schema, t.table_name)::regclass, 'pg_class'), '')

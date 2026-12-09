@@ -1,10 +1,11 @@
 const $ = (s) => document.querySelector(s);
 const API = '/api/schema';
-const STORAGE = 'erd-studio-tools-layout-v1';
-const state = { schema: 'tools', tables: [], relationships: [], selected: '', search: '', zoom: 1, pan: { x: 0, y: 0 }, positions: {}, space: false, drag: null, panning: null };
+const STORAGE = 'erd-studio-layout-v1';
+const state = { schema: 'tools', schemas: [], tables: [], relationships: [], selected: '', search: '', zoom: 1, pan: { x: 0, y: 0 }, positions: {}, space: false, drag: null, panning: null };
 const svg = $('#diagramCanvas');
 const wrap = $('#canvasWrap');
-try { state.positions = JSON.parse(localStorage.getItem(STORAGE) || '{}'); } catch { state.positions = {}; }
+function loadPositions() { try { state.positions = JSON.parse(localStorage.getItem(`${STORAGE}:${state.schema}`) || '{}'); } catch { state.positions = {}; } }
+loadPositions();
 
 function toast(message, isError = false) {
   const el = $('#toast');
@@ -21,16 +22,29 @@ function point(table, index) {
   if (!state.positions[table.name]) state.positions[table.name] = { x: 56 + (index % 3) * 310, y: 52 + Math.floor(index / 3) * 260 };
   return state.positions[table.name];
 }
+function renderSchemaChoices(schemas) {
+  state.schemas = schemas || [];
+  const select = $('#schemaSelect');
+  select.replaceChildren();
+  for (const schema of state.schemas) {
+    const option = document.createElement('option'); option.value = schema; option.textContent = schema; select.append(option);
+  }
+  if (!state.schemas.includes(state.schema)) state.schema = state.schemas.includes('tools') ? 'tools' : (state.schemas[0] || '');
+  select.value = state.schema;
+}
 async function loadSchema() {
   setConnection(false, 'Menghubungkan ke Neon…');
   $('#emptyState').classList.remove('hidden');
-  $('#emptyTitle').textContent = 'Memuat schema tools';
+  $('#emptyTitle').textContent = `Memuat schema ${state.schema}`;
   $('#emptyMessage').textContent = 'Mengambil tabel dan relasi dari Neon.';
   $('#retryBtn').hidden = true;
   try {
-    const response = await fetch(API, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const requestedSchema = state.schema;
+    const response = await fetch(`${API}?schema=${encodeURIComponent(requestedSchema)}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || `Permintaan gagal (${response.status})`);
+    renderSchemaChoices(body.schemas || state.schemas);
+    if (state.schema !== requestedSchema) return loadSchema();
     state.schema = body.schema || 'tools';
     state.tables = body.tables || [];
     state.relationships = body.relationships || [];
@@ -41,8 +55,8 @@ async function loadSchema() {
     $('#sidebarCount').textContent = state.tables.length;
     $('#relationCount').textContent = `Foreign key: ${state.relationships.length}`;
     $('#emptyState').classList.toggle('hidden', state.tables.length > 0);
-    $('#emptyTitle').textContent = state.tables.length ? '' : 'Schema tools belum berisi tabel';
-    $('#emptyMessage').textContent = state.tables.length ? '' : 'Tidak ada tabel dasar yang dapat dibaca di schema tools.';
+    $('#emptyTitle').textContent = state.tables.length ? '' : `Schema ${state.schema} belum berisi tabel`;
+    $('#emptyMessage').textContent = state.tables.length ? '' : `Tidak ada tabel dasar yang dapat dibaca di schema ${state.schema}.`;
     renderList();
     renderCanvas();
   } catch (error) {
@@ -172,7 +186,7 @@ function onPointerMove(event) {
     const dy = (event.clientY - state.drag.clientY) / state.zoom;
     if (Math.abs(dx) + Math.abs(dy) > 2) state.dragMoved = true;
     state.positions[state.drag.name] = { x: Math.max(0, state.drag.x + dx), y: Math.max(0, state.drag.y + dy) };
-    localStorage.setItem(STORAGE, JSON.stringify(state.positions));
+    localStorage.setItem(`${STORAGE}:${state.schema}`, JSON.stringify(state.positions));
     renderCanvas();
   } else if (state.panning) {
     state.pan = { x: state.panning.x + event.clientX - state.panning.clientX, y: state.panning.y + event.clientY - state.panning.clientY };
@@ -223,11 +237,12 @@ function renderInspector() {
   }
 }
 $('#searchInput').addEventListener('input', (event) => { state.search = event.target.value; renderList(); });
+$('#schemaSelect').addEventListener('change', (event) => { state.schema = event.target.value; state.selected = ''; state.tables = []; state.relationships = []; state.pan = { x: 0, y: 0 }; loadPositions(); renderInspector(); loadSchema(); });
 $('#refreshBtn').addEventListener('click', loadSchema);
 $('#reloadSmall').addEventListener('click', loadSchema);
 $('#retryBtn').addEventListener('click', loadSchema);
 $('#zoomIn').addEventListener('click', () => { state.zoom = Math.min(2, state.zoom * 1.12); renderCanvas(); });
 $('#zoomOut').addEventListener('click', () => { state.zoom = Math.max(0.35, state.zoom / 1.12); renderCanvas(); });
 $('#zoomReset').addEventListener('click', () => { state.zoom = 1; state.pan = { x: 0, y: 0 }; renderCanvas(); });
-$('#fitCanvas').addEventListener('click', () => { state.zoom = 1; state.pan = { x: 0, y: 0 }; state.positions = {}; localStorage.removeItem(STORAGE); renderCanvas(); });
+$('#fitCanvas').addEventListener('click', () => { state.zoom = 1; state.pan = { x: 0, y: 0 }; state.positions = {}; localStorage.removeItem(`${STORAGE}:${state.schema}`); renderCanvas(); });
 loadSchema();

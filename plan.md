@@ -4,9 +4,9 @@
 
 ERD Studio memakai Go untuk API dan preview lokal, serta HTML, CSS, dan JavaScript statis untuk antarmuka. Fungsi Vercel Go di `api/schema.go` melayani `/api/schema`; `cmd/devserver` menjalankan API dan aset UI di preview. Koneksi Neon dibaca server-side dari secret `NEON_DATABASE_URL`.
 
-API mengintrospeksi seluruh tabel dasar pada schema `tools` melalui metadata PostgreSQL. Respons memuat nama tabel, kolom, tipe data, nullability, default, primary key, komentar, serta relasi foreign key yang menghubungkan tabel di schema tersebut. Endpoint bersifat read-only: aplikasi tidak mengambil isi record, melakukan migrasi, atau menyimpan perubahan skema.
+API menyediakan daftar schema non-sistem dan mengintrospeksi seluruh tabel dasar di schema pilihan melalui metadata PostgreSQL. Respons memuat nama tabel, kolom, tipe data, nullability, default, primary key, komentar, serta relasi foreign key yang menghubungkan tabel dalam schema tersebut. Endpoint bersifat read-only: aplikasi tidak mengambil isi record, melakukan migrasi, atau menyimpan perubahan skema.
 
-UI menggambar setiap tabel dan relasi foreign key ke kanvas SVG. Daftar tabel dapat dicari lewat nama atau kolom. Pengguna dapat memilih tabel untuk melihat rincian, memindahkan kartu, menggeser kanvas, dan mengatur zoom. Posisi kartu disimpan hanya di browser.
+UI menyediakan pemilih schema, menggambar setiap tabel dan relasi foreign key ke kanvas SVG, serta memiliki pencarian tabel atau kolom. Pengguna dapat memilih tabel untuk melihat rincian, memindahkan kartu, menggeser kanvas, dan mengatur zoom. Posisi kartu disimpan lokal di browser secara terpisah untuk tiap schema.
 
 ## Struktur proyek
 

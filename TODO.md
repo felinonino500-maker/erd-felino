@@ -1,6 +1,7 @@
 # TODO
 
-- [x] Introspeksi schema — endpoint Go membaca seluruh tabel dasar pada schema Neon `tools` melalui katalog PostgreSQL.
+- [x] Pemilih schema — UI menampilkan schema non-sistem yang tersedia dan memuat data sesuai schema pilihan.
+- [x] Introspeksi schema — endpoint Go membaca seluruh tabel dasar pada schema yang dipilih melalui katalog PostgreSQL.
 - [x] Metadata kolom — respons mencakup tipe, nullability, default, primary key, dan komentar kolom.
 - [x] Foreign key — API menemukan relasi foreign key antar-tabel pada schema `tools`.
 - [x] Kanvas ERD — UI menggambar tabel dan relasi, mendukung pencarian, pemilihan tabel, drag, pan, dan zoom.

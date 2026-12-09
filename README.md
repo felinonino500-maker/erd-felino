@@ -1,6 +1,6 @@
 # ERD Studio
 
-Penjelajah ERD berbahasa Indonesia dengan API Go dan UI statis. Aplikasi membaca metadata seluruh tabel dasar pada schema `tools` di Neon PostgreSQL. Tabel, kolom, primary key, deskripsi, default, dan foreign key divisualisasikan di kanvas.
+Penjelajah ERD berbahasa Indonesia dengan API Go dan UI statis. Aplikasi menampilkan daftar schema PostgreSQL yang tersedia dan memungkinkan pengguna memilih schema. Tabel, kolom, primary key, deskripsi, default, dan foreign key divisualisasikan di kanvas.
 
 ## Konfigurasi Neon
 
@@ -11,7 +11,7 @@ export NEON_DATABASE_URL='postgresql://...'
 go run ./cmd/devserver
 ```
 
-Endpoint `GET /api/schema` menjalankan query baca-saja terhadap `information_schema` dan katalog Postgres. Aplikasi membatasi pembacaan ke schema `tools` dan tabel dengan tipe `BASE TABLE`. View tidak disertakan. Tidak ada data record yang dibaca, tabel yang dibuat, atau skema yang diubah.
+Endpoint `GET /api/schema?schema=tools` sekaligus menampilkan daftar schema non-sistem yang tersedia dan membaca metadata schema pilihan melalui `information_schema` serta katalog PostgreSQL. Hanya tabel bertipe `BASE TABLE` ditampilkan; view tidak disertakan. Semua pembacaan bersifat read-only, tidak membaca record, membuat tabel, atau mengubah skema.
 
 ## Menjalankan
 

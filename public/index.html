@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f3f2ec"><meta name="description" content="Jelajahi seluruh tabel pada schema tools di Neon PostgreSQL sebagai diagram ERD interaktif.">
+  <meta name="theme-color" content="#f3f2ec"><meta name="description" content="Pilih schema Neon PostgreSQL dan jelajahi tabelnya sebagai diagram ERD interaktif.">
   <title>ERD Studio — Schema tools</title><link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -10,7 +10,8 @@
     <aside class="sidebar">
       <a class="brand" href="/"><span class="brand-mark">E</span><span>ERD<span class="brand-light">Studio</span><small>NEON SCHEMA VIEWER</small></span></a>
       <div class="sidebar-caption">DATABASE</div>
-      <div class="schema-chip"><span class="db-dot"></span><span>schema</span><strong>tools</strong></div>
+      <label class="schema-select-label" for="schemaSelect">SCHEMA</label>
+      <select id="schemaSelect" class="schema-select" aria-label="Pilih schema database"><option value="tools">tools</option></select>
       <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari tabel atau kolom…" aria-label="Cari tabel atau kolom"></label>
       <div class="list-head"><span>TABEL</span><span id="sidebarCount">0</span></div>
       <div id="tableList" class="diagram-list"><div class="skeleton"></div><div class="skeleton short"></div></div>
