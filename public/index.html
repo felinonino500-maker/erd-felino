@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f3f2ec"><meta name="description" content="Editor diagram ERD interaktif yang terhubung ke Neon PostgreSQL.">
+  <title>ERD Studio — Editor skema</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark">E</span><span>ERD<span class="brand-light">Studio</span><small>SCHEMA WORKSPACE</small></span></a>
+      <div class="sidebar-caption">WORKSPACE</div><button id="refresh" class="nav-item"><span class="nav-icon">↻</span> Semua diagram</button>
+      <div class="list-head"><span>DIAGRAM</span><button id="newDiagram" title="Diagram baru">＋</button></div>
+      <div id="diagramList" class="diagram-list"><div class="skeleton"></div><div class="skeleton short"></div></div>
+      <div class="sidebar-foot"><span class="db-dot"></span><span id="connectionText">Memeriksa Neon…</span><button id="refreshSmall" aria-label="Muat ulang">↻</button></div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar"><div class="breadcrumbs"><span>Workspace</span><span class="slash">/</span><strong id="crumbTitle">Pilih diagram</strong></div><div class="top-actions"><span class="save-status" id="saveStatus">Tersimpan</span><button class="button ghost" id="exportBtn">Ekspor JSON</button><button class="button primary" id="saveBtn">Simpan perubahan</button></div></header>
+      <section class="workspace">
+        <div class="canvas-toolbar"><div class="canvas-title"><h1 id="diagramTitle">Pilih diagram</h1><span id="tableCount" class="count-pill">0 tabel</span></div><div class="tools"><button id="addTable" class="tool-button" title="Tambah entitas"><span>＋</span> Tabel</button><button id="addRelation" class="tool-button" title="Buat relasi"><span>⌁</span> Relasi</button><span class="tool-divider"></span><button id="zoomOut" class="icon-button" title="Perkecil">−</button><button id="zoomReset" class="zoom-label">100%</button><button id="zoomIn" class="icon-button" title="Perbesar">＋</button><button id="fitCanvas" class="icon-button" title="Pusatkan kanvas">⤢</button></div></div>
+          <div id="canvasWrap" class="canvas-wrap"><div class="canvas-grid"></div><svg id="diagramCanvas" role="img" aria-label="Kanvas diagram ERD"></svg><div class="empty-state" id="emptyState"><div class="empty-icon">⌘</div><h2>Mulai dengan sebuah diagram</h2><p>Pilih diagram di panel kiri atau buat diagram baru.</p><button id="emptyNew" class="button primary">＋ Buat diagram</button></div><div id="toast" class="toast"></div></div>
+        <footer class="canvas-footer"><span><kbd>Drag</kbd> geser tabel <span class="footer-dot">·</span> <kbd>Scroll</kbd> zoom <span class="footer-dot">·</span> <kbd>Space + drag</kbd> pan</span><span id="canvasHint">Neon PostgreSQL</span></footer>
+      </section>
+    </main>
+    <aside class="inspector" id="inspector"><div class="inspector-empty"><div class="inspector-icon">▤</div><strong>Inspector</strong><span>Pilih tabel di kanvas untuk melihat detailnya.</span></div></aside>
+  </div>
+  <dialog id="newDialog"><form method="dialog" id="newForm"><div class="dialog-top"><div><small>NEW SCHEMA</small><h2>Diagram baru</h2></div><button class="icon-button" value="cancel" aria-label="Tutup">×</button></div><label for="newTitle">Nama diagram</label><input id="newTitle" maxlength="120" placeholder="Contoh: Toko online" required><p>Diagram baru akan disimpan sebagai baris di Neon.</p><div class="dialog-actions"><button class="button ghost" value="cancel">Batal</button><button class="button primary" id="createBtn" value="default">Buat diagram</button></div></form></dialog>
+  <dialog id="relationDialog"><form method="dialog" id="relationForm"><div class="dialog-top"><div><small>RELATIONSHIP</small><h2>Buat relasi</h2></div><button class="icon-button" value="cancel">×</button></div><label>Tabel asal<select id="relFrom"></select></label><label>Tabel tujuan<select id="relTo"></select></label><label>Label relasi<input id="relLabel" placeholder="mis. 1:N"></label><div class="dialog-actions"><button class="button ghost" value="cancel">Batal</button><button class="button primary" id="createRel" value="default">Tambahkan</button></div></form></dialog>
+  <script src="/app.js" defer></script>
+</body>
+</html>
