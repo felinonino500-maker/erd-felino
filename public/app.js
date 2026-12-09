@@ -4,7 +4,7 @@ const STORAGE = 'erd-studio-layout-v1';
 const state = { schema: 'tools', schemas: [], tables: [], relationships: [], selected: '', search: '', zoom: 1, pan: { x: 0, y: 0 }, positions: {}, space: false, drag: null, panning: null, diagramRecord: null };
 const svg = $('#diagramCanvas');
 const wrap = $('#canvasWrap');
-function loadPositions() { try { state.positions = JSON.parse(localStorage.getItem(`${STORAGE}:${state.schema}`) || '{}'); } catch { state.positions = {}; } }
+function loadPositions() { try { const saved = JSON.parse(localStorage.getItem(`${STORAGE}:${state.schema}`) || '{}'); state.positions = saved && typeof saved === 'object' && !Array.isArray(saved) ? Object.assign(Object.create(null), saved) : Object.create(null); } catch { state.positions = Object.create(null); } }
 loadPositions();
 
 function toast(message, isError = false) {
@@ -19,7 +19,12 @@ function setConnection(ok, text) {
   $('#connectionText').textContent = text;
 }
 function point(table, index) {
-  if (!state.positions[table.name]) state.positions[table.name] = { x: 56 + (index % 3) * 310, y: 52 + Math.floor(index / 3) * 260 };
+  const saved = Object.hasOwn(state.positions, table.name) ? state.positions[table.name] : null;
+  if (!saved || !Number.isFinite(Number(saved.x)) || !Number.isFinite(Number(saved.y))) {
+    state.positions[table.name] = { x: 56 + (index % 3) * 310, y: 52 + Math.floor(index / 3) * 260 };
+  } else {
+    state.positions[table.name] = { x: Number(saved.x), y: Number(saved.y) };
+  }
   return state.positions[table.name];
 }
 function renderSchemaChoices(diagrams) {
@@ -224,7 +229,9 @@ function renderCanvas() {
 function startDrag(event, name) {
   if (state.space) return;
   event.stopPropagation();
-  const pos = state.positions[name];
+  const index = state.tables.findIndex((table) => table.name === name);
+  const table = index >= 0 ? state.tables[index] : { name };
+  const pos = point(table, Math.max(index, 0));
   state.drag = { name, clientX: event.clientX, clientY: event.clientY, x: pos.x, y: pos.y };
   state.dragMoved = false;
   svg.classList.add('dragging');
