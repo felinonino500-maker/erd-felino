@@ -1,6 +1,6 @@
 # ERD Studio
 
-Penjelajah ERD berbahasa Indonesia dengan API Go dan UI statis. Aplikasi menampilkan daftar schema PostgreSQL yang tersedia dan memungkinkan pengguna memilih schema. Tabel, kolom, primary key, deskripsi, default, dan foreign key divisualisasikan di kanvas.
+Penjelajah ERD berbahasa Indonesia dengan API Go dan UI statis. Aplikasi menampilkan diagram yang tersimpan pada `tools."erd-diagram"`, lalu mencocokkan rekaman berdasarkan kolom `schema_name`. Diagram Mermaid ERD maupun JSON dinormalisasi dan divisualisasikan di kanvas.
 
 ## Konfigurasi Neon
 
@@ -11,7 +11,7 @@ export NEON_DATABASE_URL='postgresql://...'
 go run ./cmd/devserver
 ```
 
-Endpoint `GET /api/schema?schema=tools` sekaligus menampilkan daftar schema non-sistem yang tersedia dan membaca metadata schema pilihan melalui `information_schema` serta katalog PostgreSQL. Hanya tabel bertipe `BASE TABLE` ditampilkan; view tidak disertakan. Semua pembacaan bersifat read-only, tidak membaca record, membuat tabel, atau mengubah skema.
+Endpoint `GET /api/schema?schema=tools` menampilkan daftar nama schema yang memiliki diagram tersimpan, membaca metadata schema yang dipilih melalui katalog PostgreSQL, dan membaca rekaman diagram dari `tools."erd-diagram"`. Pembacaan tabel diagram hanya mengambil `id`, `schema_name`, `diagram`, dan `created_at`. Tidak ada DDL atau perubahan data.
 
 ## Menjalankan
 
@@ -20,7 +20,7 @@ go mod tidy
 go run ./cmd/devserver
 ```
 
-Server preview mendengarkan `PORT` atau port 3000. Endpoint health adalah `/_app/health`.
+Server preview mendengarkan `PORT` atau port 3000. Endpoint health adalah `/_app/health`. Pemilih schema menampilkan schema yang sudah memiliki diagram di tabel ERD.
 
 ## Deploy Vercel
 

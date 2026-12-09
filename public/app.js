@@ -1,7 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const API = '/api/schema';
 const STORAGE = 'erd-studio-layout-v1';
-const state = { schema: 'tools', schemas: [], tables: [], relationships: [], selected: '', search: '', zoom: 1, pan: { x: 0, y: 0 }, positions: {}, space: false, drag: null, panning: null };
+const state = { schema: 'tools', schemas: [], tables: [], relationships: [], selected: '', search: '', zoom: 1, pan: { x: 0, y: 0 }, positions: {}, space: false, drag: null, panning: null, diagramRecord: null };
 const svg = $('#diagramCanvas');
 const wrap = $('#canvasWrap');
 function loadPositions() { try { state.positions = JSON.parse(localStorage.getItem(`${STORAGE}:${state.schema}`) || '{}'); } catch { state.positions = {}; } }
@@ -22,8 +22,8 @@ function point(table, index) {
   if (!state.positions[table.name]) state.positions[table.name] = { x: 56 + (index % 3) * 310, y: 52 + Math.floor(index / 3) * 260 };
   return state.positions[table.name];
 }
-function renderSchemaChoices(schemas) {
-  state.schemas = schemas || [];
+function renderSchemaChoices(diagrams) {
+  state.schemas = [...new Set((diagrams || []).map((item) => item.schemaName).filter(Boolean))];
   const select = $('#schemaSelect');
   select.replaceChildren();
   for (const schema of state.schemas) {
@@ -43,20 +43,22 @@ async function loadSchema() {
     const response = await fetch(`${API}?schema=${encodeURIComponent(requestedSchema)}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || `Permintaan gagal (${response.status})`);
-    renderSchemaChoices(body.schemas || state.schemas);
+    renderSchemaChoices(body.diagrams || []);
     if (state.schema !== requestedSchema) return loadSchema();
     state.schema = body.schema || 'tools';
-    state.tables = body.tables || [];
-    state.relationships = body.relationships || [];
+    state.diagramRecord = (body.diagrams || []).filter((item) => item.schemaName === state.schema).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
+    const parsedDiagram = state.diagramRecord ? parseStoredDiagram(state.diagramRecord.diagram) : { tables: [], relationships: [] };
+    state.tables = parsedDiagram.tables;
+    state.relationships = parsedDiagram.relationships;
     state.selected = state.tables.some((t) => t.name === state.selected) ? state.selected : '';
-    setConnection(true, `Neon terhubung · ${state.tables.length} tabel`);
+    setConnection(true, state.diagramRecord ? `Diagram #${state.diagramRecord.id} · Neon` : 'Diagram belum tersedia');
     $('#schemaTitle').textContent = state.schema;
     $('#tableCount').textContent = `${state.tables.length} tabel`;
     $('#sidebarCount').textContent = state.tables.length;
     $('#relationCount').textContent = `Foreign key: ${state.relationships.length}`;
     $('#emptyState').classList.toggle('hidden', state.tables.length > 0);
-    $('#emptyTitle').textContent = state.tables.length ? '' : `Schema ${state.schema} belum berisi tabel`;
-    $('#emptyMessage').textContent = state.tables.length ? '' : `Tidak ada tabel dasar yang dapat dibaca di schema ${state.schema}.`;
+    $('#emptyTitle').textContent = state.tables.length ? '' : `Diagram ${state.schema} belum tersedia`;
+    $('#emptyMessage').textContent = state.tables.length ? '' : `Tabel tools.erd-diagram belum memiliki diagram untuk schema ${state.schema}.`;
     renderList();
     renderCanvas();
   } catch (error) {
@@ -73,6 +75,54 @@ async function loadSchema() {
     renderList();
     renderCanvas();
   }
+}
+function parseStoredDiagram(value) {
+  let source = value;
+  if (typeof source === 'string') {
+    try { source = JSON.parse(source); } catch { return parseMermaid(source); }
+  }
+  if (!source || typeof source !== 'object') return { tables: [], relationships: [] };
+  if (typeof source.code === 'string') return parseMermaid(source.code);
+  const items = source.tables || source.entities || source.nodes || [];
+  const tables = Array.isArray(items) ? items.map((item, index) => ({
+    ...item,
+    name: item.name || item.table || item.title || `table_${index + 1}`,
+    columns: (item.columns || item.fields || []).map((column) => typeof column === 'string' ? { name: column, type: 'text' } : ({ ...column, name: column.name || column.column || 'column', type: column.type || column.dataType || 'text', primaryKey: Boolean(column.primaryKey || column.primary || column.isPrimary || column.key === 'PK'), foreignKey: Boolean(column.foreignKey || column.isForeign || column.key === 'FK') }))
+  })) : [];
+  const rels = source.relationships || source.relations || source.edges || [];
+  const relationships = Array.isArray(rels) ? rels.map((rel, index) => ({
+    ...rel, id: rel.id || `relation-${index}`, sourceTable: rel.sourceTable || rel.from || rel.source || '', sourceColumn: rel.sourceColumn || rel.fromColumn || '', targetTable: rel.targetTable || rel.to || rel.target || '', targetColumn: rel.targetColumn || rel.toColumn || ''
+  })) : [];
+  return { tables, relationships };
+}
+function parseMermaid(code) {
+  const tables = [];
+  const relationships = [];
+  const names = new Set();
+  let match;
+  const source = String(code || '');
+  const entityPattern = /^\s*([\w.-]+)\s*\{([^}]*)\}/gm;
+  while ((match = entityPattern.exec(source))) {
+    const table = { name: match[1], columns: [] };
+    names.add(table.name);
+    for (const line of match[2].split('\n')) {
+      const tokens = line.trim().split(/\s+/).filter(Boolean);
+      if (tokens.length < 2) continue;
+      const marks = [];
+      while (tokens.length > 1 && /^(PK|FK|UK)$/i.test(tokens[tokens.length - 1].replace(/[(),]/g, ''))) marks.unshift(tokens.pop().replace(/[(),]/g, '').toUpperCase());
+      const name = tokens.pop();
+      const type = tokens.join(' ') || 'text';
+      table.columns.push({ name, type, primaryKey: marks.includes('PK'), foreignKey: marks.includes('FK'), unique: marks.includes('UK') });
+    }
+    tables.push(table);
+  }
+  const relationPattern = /^\s*([\w.-]+)\s+([|o}{.]+)--([|o}{.]+)\s+([\w.-]+)\s*:\s*(.+?)\s*$/gm;
+  while ((match = relationPattern.exec(source))) {
+    if (!names.has(match[1])) tables.push({ name: match[1], columns: [] });
+    if (!names.has(match[4])) tables.push({ name: match[4], columns: [] });
+    relationships.push({ id: `relation-${relationships.length}`, sourceTable: match[1], sourceColumn: '', targetTable: match[4], targetColumn: '', label: match[5] });
+  }
+  return { tables, relationships };
 }
 function filteredTables() {
   const q = state.search.trim().toLowerCase();
@@ -134,7 +184,7 @@ function renderCanvas() {
     const mid = (x1 + x2) / 2;
     group.append(svgElement('path', { class: 'relationship', d: `M${x1} ${y1} C${mid} ${y1},${mid} ${y2},${x2} ${y2}` }));
     const label = svgElement('text', { class: 'relationship-label', x: mid, y: (y1 + y2) / 2 - 5, 'text-anchor': 'middle' });
-    label.textContent = `${rel.sourceColumn} → ${rel.targetColumn}`;
+    label.textContent = rel.sourceColumn || rel.targetColumn ? `${rel.sourceColumn} → ${rel.targetColumn}` : (rel.label || 'relation');
     group.append(label);
   }
 

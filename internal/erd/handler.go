@@ -17,10 +17,17 @@ const schemaName = "tools"
 
 type Handler struct{}
 type Schema struct {
-	Name          string         `json:"schema"`
-	Schemas       []string       `json:"schemas"`
-	Tables        []Table        `json:"tables"`
-	Relationships []Relationship `json:"relationships"`
+	Name          string          `json:"schema"`
+	Schemas       []string        `json:"schemas"`
+	Tables        []Table         `json:"tables"`
+	Relationships []Relationship  `json:"relationships"`
+	Diagrams      []StoredDiagram `json:"diagrams,omitempty"`
+}
+type StoredDiagram struct {
+	ID         int64  `json:"id"`
+	SchemaName string `json:"schemaName"`
+	Diagram    any    `json:"diagram"`
+	CreatedAt  string `json:"createdAt"`
 }
 type Table struct {
 	Name        string   `json:"name"`
@@ -76,7 +83,39 @@ func (Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "schema_read_failed", err.Error())
 		return
 	}
+	result.Diagrams, err = readStoredDiagrams(ctx, conn)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "diagram_read_failed", err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+func readStoredDiagrams(ctx context.Context, conn *pgx.Conn) ([]StoredDiagram, error) {
+	rows, err := conn.Query(ctx, `SELECT id, schema_name, diagram, created_at::text FROM tools."erd-diagram" ORDER BY id`)
+	if err != nil {
+		return nil, errors.New("Tidak dapat membaca tabel tools.erd-diagram.")
+	}
+	defer rows.Close()
+	result := []StoredDiagram{}
+	for rows.Next() {
+		var item StoredDiagram
+		var raw string
+		if err := rows.Scan(&item.ID, &item.SchemaName, &raw, &item.CreatedAt); err != nil {
+			return nil, errors.New("Rekaman diagram tidak dapat diproses.")
+		}
+		var parsed any
+		if json.Unmarshal([]byte(raw), &parsed) == nil {
+			item.Diagram = parsed
+		} else {
+			item.Diagram = raw
+		}
+		result = append(result, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New("Gagal membaca rekaman dari tools.erd-diagram.")
+	}
+	return result, nil
 }
 
 func listSchemas(ctx context.Context, conn *pgx.Conn) ([]string, error) {
