@@ -1,28 +1,233 @@
-const $=s=>document.querySelector(s);const api='/api/diagrams';
-const state={diagrams:[],current:null,entities:[],relations:[],zoom:1,pan:{x:0,y:0},selected:null,dirty:false,space:false,panning:false};
-const svg=$('#diagramCanvas'),wrap=$('#canvasWrap');
-function key(){return 'd'+Math.random().toString(36).slice(2,9)}
-function entityList(data){if(!data||typeof data!=='object')return[];let a=data.entities||data.tables||data.nodes||[];if(!Array.isArray(a))return[];return a.map((e,i)=>({...e,id:e.id||e.key||e.name||key(),name:e.name||e.title||e.table||`Tabel_${i+1}`,x:Number(e.x??80+i*260),y:Number(e.y??80),columns:(e.columns||e.fields||[]).map(c=>typeof c==='string'?{name:c,type:'text'}:{...c,name:c.name||c.column||'kolom',type:c.type||c.dataType||'text'})}))}
-function relList(data){if(!data||typeof data!=='object')return[];let a=data.relationships||data.relations||data.edges||[];return Array.isArray(a)?a.map(r=>({...r,id:r.id||key(),from:r.from||r.source||r.sourceTable||'',to:r.to||r.target||r.targetTable||'',label:r.label||r.type||'1:N'})):[]}
-function unwrap(d){let v=d.data;if(typeof v==='string'){try{v=JSON.parse(v)}catch{v={}}}if(!v||typeof v!=='object'||Array.isArray(v))v={};return v}
-function markDirty(){state.dirty=true;$('#saveStatus').textContent='Belum disimpan';$('#saveStatus').classList.add('dirty')}
-function toast(msg,error=false){const t=$('#toast');t.textContent=msg;t.classList.toggle('error',error);t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
-function setConnection(ok,text){$('#connectionText').textContent=text;document.querySelector('.db-dot').classList.toggle('off',!ok)}
-async function loadList(){setConnection(true,'Menghubungkan…');try{const r=await fetch(api);const j=await r.json();if(!r.ok)throw Error(j.error||'Koneksi Neon gagal');state.diagrams=j.diagrams||[];setConnection(true,'Neon terhubung');renderList();if(state.current){const fresh=state.diagrams.find(x=>String(x.id)===String(state.current.id));if(fresh&&!state.dirty)openDiagram(fresh)}}catch(e){state.diagrams=[];renderList();setConnection(false,'Neon tidak tersambung');toast(e.message,true)}}
-function renderList(){const box=$('#diagramList');box.innerHTML='';if(!state.diagrams.length){box.innerHTML='<div class="diagram-link"><span class="file-icon">◇</span><span>Belum ada diagram</span></div>';return}state.diagrams.forEach(d=>{const b=document.createElement('button');b.className='diagram-link'+(state.current&&String(d.id)===String(state.current.id)?' active':'');b.innerHTML='<span class="file-icon">▤</span><span></span>';b.querySelector('span:last-child').textContent=d.title||'Diagram tanpa nama';b.onclick=()=>openDiagram(d);box.append(b)})}
-function openDiagram(d){state.current=d;const raw=unwrap(d);state.entities=entityList(raw);state.relations=relList(raw);state.selected=null;state.pan={x:0,y:0};state.zoom=1;state.dirty=false;$('#saveStatus').textContent='Tersimpan';$('#saveStatus').classList.remove('dirty');$('#diagramTitle').textContent=d.title||'Diagram tanpa nama';$('#crumbTitle').textContent=d.title||'Diagram tanpa nama';$('#tableCount').textContent=`${state.entities.length} tabel`;$('#emptyState').classList.toggle('hidden',state.entities.length>0);renderList();render()}
-function svgEl(name,attrs={}){const e=document.createElementNS('http://www.w3.org/2000/svg',name);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e}
-function render(){svg.innerHTML='';const defs=svgEl('defs');const marker=svgEl('marker',{id:'arrow',markerWidth:8,markerHeight:8,refX:7,refY:3,orient:'auto'});marker.append(svgEl('path',{d:'M0,0 L0,6 L7,3 z',fill:'#6b9480'}));defs.append(marker);svg.append(defs);const g=svgEl('g',{transform:`translate(${state.pan.x} ${state.pan.y}) scale(${state.zoom})`});svg.append(g);
-for(const r of state.relations){const a=state.entities.find(e=>String(e.id)===String(r.from)),b=state.entities.find(e=>String(e.id)===String(r.to));if(!a||!b)continue;const x1=a.x+196,y1=a.y+32,x2=b.x,y2=b.y+32,m=(x1+x2)/2;g.append(svgEl('path',{class:'relationship',d:`M${x1} ${y1} C${m} ${y1},${m} ${y2},${x2} ${y2}`}));const tx=svgEl('text',{class:'relationship-label',x:m,y:(y1+y2)/2-6,'text-anchor':'middle'});tx.textContent=r.label;g.append(tx)}
-for(const e of state.entities){const height=36+Math.max(1,e.columns.length)*27+10,group=svgEl('g',{class:'entity'+(String(state.selected)===String(e.id)?' selected':''),transform:`translate(${e.x} ${e.y})`,'data-id':e.id});group.append(svgEl('rect',{class:'card',x:0,y:0,width:196,height,rx:9}));group.append(svgEl('rect',{class:'head',x:1,y:1,width:194,height:35,rx:8}));group.append(svgEl('rect',{class:'head',x:1,y:22,width:194,height:14}));const name=svgEl('text',{class:'entity-name',x:13,y:23});name.textContent=e.name;group.append(name);const meta=svgEl('text',{class:'entity-meta',x:13,y:51});meta.textContent=`${e.columns.length} KOLOM`;group.append(meta);e.columns.forEach((c,i)=>{const y=73+i*27;group.append(svgEl('line',{x1:1,y1:y-13,x2:195,y2:y-13,stroke:'#eef0eb'}));const n=svgEl('text',{class:'field'+(c.primary||c.isPrimary?' pk':''),x:13,y:y+3});n.textContent=(c.primary||c.isPrimary?'◆ ':'')+c.name;group.append(n);const t=svgEl('text',{class:'field-type',x:184,y:y+3});t.textContent=c.type||'text';group.append(t)});group.addEventListener('pointerdown',ev=>startEntityDrag(ev,e));group.addEventListener('click',ev=>{if(!state.dragMoved){state.selected=e.id;render();renderInspector()}});g.append(group)}
-$('#tableCount').textContent=`${state.entities.length} tabel`;$('#emptyState').classList.toggle('hidden',state.entities.length>0);$('#zoomReset').textContent=`${Math.round(state.zoom*100)}%`;renderInspector()}
-let drag=null;function startEntityDrag(ev,e){if(state.space)return;ev.stopPropagation();drag={id:e.id,sx:ev.clientX,sy:ev.clientY,x:e.x,y:e.y};state.dragMoved=false;svg.setPointerCapture(ev.pointerId);svg.classList.add('dragging')}
-svg.addEventListener('pointermove',ev=>{if(drag){const e=state.entities.find(x=>String(x.id)===String(drag.id));if(!e)return;const dx=(ev.clientX-drag.sx)/state.zoom,dy=(ev.clientY-drag.sy)/state.zoom;if(Math.abs(dx)+Math.abs(dy)>2){state.dragMoved=true;e.x=Math.max(0,drag.x+dx);e.y=Math.max(0,drag.y+dy);markDirty();render()}}else if(state.panning){state.pan.x=state.pan.sx+ev.clientX-state.pan.cx;state.pan.y=state.pan.sy+ev.clientY-state.pan.cy;render()}});
-svg.addEventListener('pointerup',()=>{drag=null;state.panning=false;svg.classList.remove('dragging')});svg.addEventListener('pointerdown',ev=>{if(ev.target===svg||ev.target===document.querySelector('.canvas-grid')){state.selected=null;if(state.space||ev.button===1){state.panning=true;state.pan.sx=state.pan.x;state.pan.sy=state.pan.y;state.pan.cx=ev.clientX;state.pan.cy=ev.clientY;svg.setPointerCapture(ev.pointerId)}render()}});
-wrap.addEventListener('wheel',ev=>{ev.preventDefault();state.zoom=Math.max(.45,Math.min(1.8,state.zoom*(ev.deltaY<0?1.08:.92)));render()},{passive:false});window.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){state.space=true;e.preventDefault()}});window.addEventListener('keyup',e=>{if(e.code==='Space')state.space=false});
-function renderInspector(){const panel=$('#inspector'),e=state.entities.find(x=>String(x.id)===String(state.selected));if(!e){panel.innerHTML='<div class="inspector-empty"><div class="inspector-icon">▤</div><strong>Inspector</strong><span>Pilih tabel di kanvas untuk melihat detailnya.</span></div>';return}panel.innerHTML='<h3>Pengaturan tabel</h3><label class="field-label">Nama tabel</label><input id="entityName" maxlength="80"><label class="field-label">Kolom</label><div id="fieldRows"></div><button id="addColumn" class="add-field">＋ Tambah kolom</button><button id="deleteEntity" class="delete-entity">Hapus tabel</button>';$('#entityName').value=e.name;$('#entityName').oninput=ev=>{e.name=ev.target.value;markDirty();render()};const rows=$('#fieldRows');e.columns.forEach((c,i)=>{const row=document.createElement('div');row.className='field-row';row.innerHTML='<input aria-label="Nama kolom"><input aria-label="Tipe kolom"><button aria-label="Hapus kolom">×</button>';row.children[0].value=c.name;row.children[1].value=c.type||'text';row.children[0].oninput=ev=>{c.name=ev.target.value;markDirty();render()};row.children[1].oninput=ev=>{c.type=ev.target.value;markDirty();render()};row.children[2].onclick=()=>{e.columns.splice(i,1);markDirty();renderInspector();render()};rows.append(row)});$('#addColumn').onclick=()=>{e.columns.push({name:'kolom_baru',type:'text'});markDirty();renderInspector();render()};$('#deleteEntity').onclick=()=>{state.entities=state.entities.filter(x=>x!==e);state.relations=state.relations.filter(r=>String(r.from)!==String(e.id)&&String(r.to)!==String(e.id));state.selected=null;markDirty();render()}}
-function newData(){const base=state.current?unwrap(state.current):{};const out={...base};const ent=state.entities.map(e=>({...e,columns:e.columns.map(c=>({...c}))}));const rel=state.relations.map(r=>({...r}));const entKey=['entities','tables','nodes'].find(k=>Array.isArray(base[k]))||'entities';const relKey=['relationships','relations','edges'].find(k=>Array.isArray(base[k]))||(entKey==='tables'?'relationships':'relationships');out[entKey]=ent;out[relKey]=rel;return out}
-async function save(){if(!state.current){toast('Pilih atau buat diagram terlebih dahulu.',true);return}$('#saveBtn').disabled=true;$('#saveBtn').textContent='Menyimpan…';try{const body={id:state.current.id,title:$('#diagramTitle').textContent.trim(),data:newData()};const r=await fetch(api,{method:body.id==null?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error||'Penyimpanan gagal');if(j.diagram)state.current={...state.current,...j.diagram};state.dirty=false;$('#saveStatus').textContent='Tersimpan';$('#saveStatus').classList.remove('dirty');toast('Perubahan tersimpan ke Neon.');await loadList()}catch(e){toast(e.message,true)}finally{$('#saveBtn').disabled=false;$('#saveBtn').textContent='Simpan perubahan'}}
-$('#saveBtn').onclick=save;$('#refresh').onclick=loadList;$('#refreshSmall').onclick=loadList;$('#addTable').onclick=()=>{const n=state.entities.length+1,e={id:key(),name:`tabel_${n}`,x:70+(n%3)*240,y:70+Math.floor(n/3)*210,columns:[{name:'id',type:'uuid',primary:true},{name:'created_at',type:'timestamp'}]};state.entities.push(e);state.selected=e.id;markDirty();render()};$('#addRelation').onclick=()=>{if(state.entities.length<2){toast('Tambahkan minimal dua tabel terlebih dahulu.',true);return}const a=$('#relFrom'),b=$('#relTo');a.innerHTML=b.innerHTML='';state.entities.forEach(e=>{[a,b].forEach(s=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name;s.append(o)})});if(b.options.length>1)b.selectedIndex=1;$('#relationDialog').showModal()};$('#createRel').onclick=ev=>{ev.preventDefault();state.relations.push({id:key(),from:aVal(),to:bVal(),label:$('#relLabel').value||'1:N'});$('#relationDialog').close();markDirty();render()};function aVal(){return $('#relFrom').value}function bVal(){return $('#relTo').value}
-$('#newDiagram').onclick=$('#emptyNew').onclick=()=>{if(!$('#newTitle').value)$('#newTitle').value='';$('#newDialog').showModal();setTimeout(()=>$('#newTitle').focus(),50)};$('#createBtn').onclick=async ev=>{ev.preventDefault();const title=$('#newTitle').value.trim();if(!title)return;const temp={id:null,title,data:{entities:[],relationships:[]}};state.current=temp;state.entities=[];state.relations=[];$('#diagramTitle').textContent=title;$('#crumbTitle').textContent=title;markDirty();$('#newDialog').close();await save()};$('#zoomIn').onclick=()=>{state.zoom=Math.min(1.8,state.zoom*1.12);render()};$('#zoomOut').onclick=()=>{state.zoom=Math.max(.45,state.zoom/1.12);render()};$('#zoomReset').onclick=()=>{state.zoom=1;state.pan={x:0,y:0};render()};$('#fitCanvas').onclick=()=>{state.zoom=1;state.pan={x:0,y:0};render()};$('#exportBtn').onclick=()=>{if(!state.current){toast('Tidak ada diagram yang dipilih.',true);return}const blob=new Blob([JSON.stringify({title:$('#diagramTitle').textContent,data:newData()},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(state.current.title||'diagram-erd').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();URL.revokeObjectURL(a.href)};
-loadList();
+const $ = (s) => document.querySelector(s);
+const API = '/api/schema';
+const STORAGE = 'erd-studio-tools-layout-v1';
+const state = { schema: 'tools', tables: [], relationships: [], selected: '', search: '', zoom: 1, pan: { x: 0, y: 0 }, positions: {}, space: false, drag: null, panning: null };
+const svg = $('#diagramCanvas');
+const wrap = $('#canvasWrap');
+try { state.positions = JSON.parse(localStorage.getItem(STORAGE) || '{}'); } catch { state.positions = {}; }
+
+function toast(message, isError = false) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.classList.toggle('error', isError);
+  el.classList.add('show');
+  window.setTimeout(() => el.classList.remove('show'), 3200);
+}
+function setConnection(ok, text) {
+  $('#connectionDot').classList.toggle('off', !ok);
+  $('#connectionText').textContent = text;
+}
+function point(table, index) {
+  if (!state.positions[table.name]) state.positions[table.name] = { x: 56 + (index % 3) * 310, y: 52 + Math.floor(index / 3) * 260 };
+  return state.positions[table.name];
+}
+async function loadSchema() {
+  setConnection(false, 'Menghubungkan ke Neon…');
+  $('#emptyState').classList.remove('hidden');
+  $('#emptyTitle').textContent = 'Memuat schema tools';
+  $('#emptyMessage').textContent = 'Mengambil tabel dan relasi dari Neon.';
+  $('#retryBtn').hidden = true;
+  try {
+    const response = await fetch(API, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || `Permintaan gagal (${response.status})`);
+    state.schema = body.schema || 'tools';
+    state.tables = body.tables || [];
+    state.relationships = body.relationships || [];
+    state.selected = state.tables.some((t) => t.name === state.selected) ? state.selected : '';
+    setConnection(true, `Neon terhubung · ${state.tables.length} tabel`);
+    $('#schemaTitle').textContent = state.schema;
+    $('#tableCount').textContent = `${state.tables.length} tabel`;
+    $('#sidebarCount').textContent = state.tables.length;
+    $('#relationCount').textContent = `Foreign key: ${state.relationships.length}`;
+    $('#emptyState').classList.toggle('hidden', state.tables.length > 0);
+    $('#emptyTitle').textContent = state.tables.length ? '' : 'Schema tools belum berisi tabel';
+    $('#emptyMessage').textContent = state.tables.length ? '' : 'Tidak ada tabel dasar yang dapat dibaca di schema tools.';
+    renderList();
+    renderCanvas();
+  } catch (error) {
+    state.tables = [];
+    state.relationships = [];
+    setConnection(false, 'Neon tidak tersambung');
+    $('#tableCount').textContent = 'Tidak tersedia';
+    $('#sidebarCount').textContent = '0';
+    $('#relationCount').textContent = 'Foreign key: 0';
+    $('#emptyState').classList.remove('hidden');
+    $('#emptyTitle').textContent = 'Schema tidak dapat dimuat';
+    $('#emptyMessage').textContent = error.message;
+    $('#retryBtn').hidden = false;
+    renderList();
+    renderCanvas();
+  }
+}
+function filteredTables() {
+  const q = state.search.trim().toLowerCase();
+  if (!q) return state.tables;
+  return state.tables.filter((t) => t.name.toLowerCase().includes(q) || (t.columns || []).some((c) => c.name.toLowerCase().includes(q)));
+}
+function renderList() {
+  const list = $('#tableList');
+  list.replaceChildren();
+  for (const table of filteredTables()) {
+    const button = document.createElement('button');
+    button.className = `diagram-link${table.name === state.selected ? ' active' : ''}`;
+    button.innerHTML = '<span class="file-icon">▤</span><span class="table-link-text"></span>';
+    button.querySelector('.table-link-text').textContent = table.name;
+    button.title = `${table.name} · ${(table.columns || []).length} kolom`;
+    button.addEventListener('click', () => selectTable(table.name));
+    list.append(button);
+  }
+  if (!list.childElementCount) {
+    const empty = document.createElement('div');
+    empty.className = 'sidebar-empty';
+    empty.textContent = state.search ? 'Tidak ada hasil.' : 'Belum ada tabel.';
+    list.append(empty);
+  }
+}
+function selectTable(name) {
+  state.selected = state.selected === name ? '' : name;
+  renderList();
+  renderCanvas();
+  renderInspector();
+}
+function svgElement(name, attributes = {}) {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  return element;
+}
+function tableSize(table) {
+  return { width: 258, height: 55 + Math.max(1, table.columns.length) * 28 + (table.description ? 24 : 0) };
+}
+function renderCanvas() {
+  svg.replaceChildren();
+  const defs = svgElement('defs');
+  const marker = svgElement('marker', { id: 'arrow', markerWidth: 8, markerHeight: 8, refX: 7, refY: 3, orient: 'auto' });
+  marker.append(svgElement('path', { d: 'M0,0 L0,6 L7,3 z', fill: '#6b9480' }));
+  defs.append(marker);
+  svg.append(defs);
+  const group = svgElement('g', { transform: `translate(${state.pan.x} ${state.pan.y}) scale(${state.zoom})` });
+  svg.append(group);
+  const positions = new Map(state.tables.map((table, i) => [table.name, point(table, i)]));
+
+  for (const rel of state.relationships) {
+    const from = state.tables.find((table) => table.name === rel.sourceTable);
+    const to = state.tables.find((table) => table.name === rel.targetTable);
+    if (!from || !to) continue;
+    const a = positions.get(from.name); const b = positions.get(to.name);
+    const ah = tableSize(from).height; const bh = tableSize(to).height;
+    const x1 = a.x + tableSize(from).width; const y1 = a.y + Math.min(ah - 20, 74 + from.columns.findIndex((c) => c.name === rel.sourceColumn) * 28);
+    const x2 = b.x; const y2 = b.y + Math.min(bh - 20, 74 + to.columns.findIndex((c) => c.name === rel.targetColumn) * 28);
+    const mid = (x1 + x2) / 2;
+    group.append(svgElement('path', { class: 'relationship', d: `M${x1} ${y1} C${mid} ${y1},${mid} ${y2},${x2} ${y2}` }));
+    const label = svgElement('text', { class: 'relationship-label', x: mid, y: (y1 + y2) / 2 - 5, 'text-anchor': 'middle' });
+    label.textContent = `${rel.sourceColumn} → ${rel.targetColumn}`;
+    group.append(label);
+  }
+
+  for (const [index, table] of state.tables.entries()) {
+    const pos = positions.get(table.name); const size = tableSize(table);
+    const card = svgElement('g', { class: `entity${table.name === state.selected ? ' selected' : ''}`, transform: `translate(${pos.x} ${pos.y})`, 'data-table': table.name });
+    card.append(svgElement('rect', { class: 'card', x: 0, y: 0, width: size.width, height: size.height, rx: 9 }));
+    card.append(svgElement('rect', { class: 'head', x: 1, y: 1, width: size.width - 2, height: 39, rx: 8 }));
+    card.append(svgElement('rect', { class: 'head', x: 1, y: 24, width: size.width - 2, height: 16 }));
+    const title = svgElement('text', { class: 'entity-name', x: 13, y: 25 }); title.textContent = table.name; card.append(title);
+    const meta = svgElement('text', { class: 'entity-meta', x: size.width - 12, y: 25, 'text-anchor': 'end' }); meta.textContent = `${table.columns.length} KOLOM`; card.append(meta);
+    if (!table.columns.length) {
+      const empty = svgElement('text', { class: 'field', x: 13, y: 66 }); empty.textContent = 'Tidak ada kolom'; card.append(empty);
+    }
+    table.columns.forEach((column, columnIndex) => {
+      const y = 68 + columnIndex * 28;
+      card.append(svgElement('line', { x1: 1, y1: y - 14, x2: size.width - 1, y2: y - 14, stroke: '#eef0eb' }));
+      const name = svgElement('text', { class: `field${column.primaryKey ? ' pk' : ''}`, x: 13, y: y + 4 });
+      name.textContent = `${column.primaryKey ? '◆ ' : ''}${column.name}`;
+      card.append(name);
+      const type = svgElement('text', { class: 'field-type', x: size.width - 13, y: y + 4, 'text-anchor': 'end' });
+      type.textContent = column.type + (column.nullable ? ' · null' : '');
+      card.append(type);
+      if (column.description) name.setAttribute('aria-label', column.description);
+    });
+    if (table.description) {
+      const desc = svgElement('text', { class: 'entity-meta', x: 13, y: size.height - 9 });
+      desc.textContent = table.description.slice(0, 42);
+      card.append(desc);
+    }
+    card.addEventListener('pointerdown', (event) => startDrag(event, table.name));
+    card.addEventListener('click', (event) => { if (!state.dragMoved) selectTable(table.name); });
+    group.append(card);
+  }
+  $('#zoomReset').textContent = `${Math.round(state.zoom * 100)}%`;
+}
+function startDrag(event, name) {
+  if (state.space) return;
+  event.stopPropagation();
+  const pos = state.positions[name];
+  state.drag = { name, clientX: event.clientX, clientY: event.clientY, x: pos.x, y: pos.y };
+  state.dragMoved = false;
+  svg.classList.add('dragging');
+  svg.setPointerCapture(event.pointerId);
+}
+function onPointerMove(event) {
+  if (state.drag) {
+    const dx = (event.clientX - state.drag.clientX) / state.zoom;
+    const dy = (event.clientY - state.drag.clientY) / state.zoom;
+    if (Math.abs(dx) + Math.abs(dy) > 2) state.dragMoved = true;
+    state.positions[state.drag.name] = { x: Math.max(0, state.drag.x + dx), y: Math.max(0, state.drag.y + dy) };
+    localStorage.setItem(STORAGE, JSON.stringify(state.positions));
+    renderCanvas();
+  } else if (state.panning) {
+    state.pan = { x: state.panning.x + event.clientX - state.panning.clientX, y: state.panning.y + event.clientY - state.panning.clientY };
+    renderCanvas();
+  }
+}
+svg.addEventListener('pointermove', onPointerMove);
+svg.addEventListener('pointerup', () => { state.drag = null; state.panning = null; svg.classList.remove('dragging'); });
+svg.addEventListener('pointerdown', (event) => {
+  if (event.target !== svg) return;
+  if (state.space || event.button === 1) {
+    state.panning = { x: state.pan.x, y: state.pan.y, clientX: event.clientX, clientY: event.clientY };
+    svg.setPointerCapture(event.pointerId);
+  }
+  if (state.selected) { state.selected = ''; renderList(); renderCanvas(); renderInspector(); }
+});
+wrap.addEventListener('wheel', (event) => { event.preventDefault(); state.zoom = Math.min(2, Math.max(0.35, state.zoom * (event.deltaY < 0 ? 1.08 : 0.92))); renderCanvas(); }, { passive: false });
+window.addEventListener('keydown', (event) => { if (event.code === 'Space' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { state.space = true; event.preventDefault(); } });
+window.addEventListener('keyup', (event) => { if (event.code === 'Space') state.space = false; });
+
+function renderInspector() {
+  const panel = $('#inspector');
+  const table = state.tables.find((item) => item.name === state.selected);
+  if (!table) {
+    panel.innerHTML = '<div class="inspector-empty"><div class="inspector-icon">▤</div><strong>Detail tabel</strong><span>Pilih tabel di kanvas atau daftar untuk melihat semua kolomnya.</span></div>';
+    return;
+  }
+  panel.replaceChildren();
+  const heading = document.createElement('h3'); heading.textContent = table.name; panel.append(heading);
+  const sub = document.createElement('p'); sub.className = 'inspector-description'; sub.textContent = table.description || `${table.columns.length} kolom dalam schema ${state.schema}`; panel.append(sub);
+  const count = document.createElement('span'); count.className = 'field-label'; count.textContent = 'KOLOM'; panel.append(count);
+  for (const column of table.columns) {
+    const item = document.createElement('div'); item.className = 'schema-column';
+    const name = document.createElement('strong'); name.textContent = column.name; item.append(name);
+    const type = document.createElement('span'); type.textContent = column.type; item.append(type);
+    const flags = document.createElement('small'); flags.textContent = [column.primaryKey ? 'PRIMARY KEY' : '', column.nullable ? 'NULL' : 'NOT NULL'].filter(Boolean).join(' · '); item.append(flags);
+    if (column.default) { const d = document.createElement('small'); d.textContent = `DEFAULT ${column.default}`; item.append(d); }
+    if (column.description) { const d = document.createElement('small'); d.textContent = column.description; item.append(d); }
+    panel.append(item);
+  }
+  const outgoing = state.relationships.filter((rel) => rel.sourceTable === table.name);
+  const incoming = state.relationships.filter((rel) => rel.targetTable === table.name);
+  const relHeading = document.createElement('span'); relHeading.className = 'field-label'; relHeading.textContent = `RELATION (${outgoing.length + incoming.length})`; panel.append(relHeading);
+  for (const rel of [...outgoing, ...incoming]) {
+    const item = document.createElement('div'); item.className = 'schema-relation';
+    item.textContent = `${rel.sourceTable}.${rel.sourceColumn} → ${rel.targetTable}.${rel.targetColumn}`;
+    panel.append(item);
+  }
+}
+$('#searchInput').addEventListener('input', (event) => { state.search = event.target.value; renderList(); });
+$('#refreshBtn').addEventListener('click', loadSchema);
+$('#reloadSmall').addEventListener('click', loadSchema);
+$('#retryBtn').addEventListener('click', loadSchema);
+$('#zoomIn').addEventListener('click', () => { state.zoom = Math.min(2, state.zoom * 1.12); renderCanvas(); });
+$('#zoomOut').addEventListener('click', () => { state.zoom = Math.max(0.35, state.zoom / 1.12); renderCanvas(); });
+$('#zoomReset').addEventListener('click', () => { state.zoom = 1; state.pan = { x: 0, y: 0 }; renderCanvas(); });
+$('#fitCanvas').addEventListener('click', () => { state.zoom = 1; state.pan = { x: 0, y: 0 }; state.positions = {}; localStorage.removeItem(STORAGE); renderCanvas(); });
+loadSchema();

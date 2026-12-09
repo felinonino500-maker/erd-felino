@@ -11,9 +11,9 @@ import (
 
 func main() {
 	mux := http.NewServeMux()
-	api := erd.Handler{}
-	mux.Handle("/api/diagrams", api)
-	mux.Handle("/_app/health", api)
+	handler := erd.Handler{}
+	mux.Handle("/api/schema", handler)
+	mux.Handle("/_app/health", handler)
 	mux.Handle("/", http.FileServer(http.Dir("public")))
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {

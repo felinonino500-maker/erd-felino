@@ -2,30 +2,30 @@
 <html lang="id">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f3f2ec"><meta name="description" content="Editor diagram ERD interaktif yang terhubung ke Neon PostgreSQL.">
-  <title>ERD Studio — Editor skema</title><link rel="stylesheet" href="/styles.css">
+  <meta name="theme-color" content="#f3f2ec"><meta name="description" content="Jelajahi seluruh tabel pada schema tools di Neon PostgreSQL sebagai diagram ERD interaktif.">
+  <title>ERD Studio — Schema tools</title><link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/"><span class="brand-mark">E</span><span>ERD<span class="brand-light">Studio</span><small>SCHEMA WORKSPACE</small></span></a>
-      <div class="sidebar-caption">WORKSPACE</div><button id="refresh" class="nav-item"><span class="nav-icon">↻</span> Semua diagram</button>
-      <div class="list-head"><span>DIAGRAM</span><button id="newDiagram" title="Diagram baru">＋</button></div>
-      <div id="diagramList" class="diagram-list"><div class="skeleton"></div><div class="skeleton short"></div></div>
-      <div class="sidebar-foot"><span class="db-dot"></span><span id="connectionText">Memeriksa Neon…</span><button id="refreshSmall" aria-label="Muat ulang">↻</button></div>
+      <a class="brand" href="/"><span class="brand-mark">E</span><span>ERD<span class="brand-light">Studio</span><small>NEON SCHEMA VIEWER</small></span></a>
+      <div class="sidebar-caption">DATABASE</div>
+      <div class="schema-chip"><span class="db-dot"></span><span>schema</span><strong>tools</strong></div>
+      <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari tabel atau kolom…" aria-label="Cari tabel atau kolom"></label>
+      <div class="list-head"><span>TABEL</span><span id="sidebarCount">0</span></div>
+      <div id="tableList" class="diagram-list"><div class="skeleton"></div><div class="skeleton short"></div></div>
+      <div class="sidebar-foot"><span class="db-dot off" id="connectionDot"></span><span id="connectionText">Menghubungkan ke Neon…</span><button id="reloadSmall" aria-label="Muat ulang">↻</button></div>
     </aside>
     <main class="main-area">
-      <header class="topbar"><div class="breadcrumbs"><span>Workspace</span><span class="slash">/</span><strong id="crumbTitle">Pilih diagram</strong></div><div class="top-actions"><span class="save-status" id="saveStatus">Tersimpan</span><button class="button ghost" id="exportBtn">Ekspor JSON</button><button class="button primary" id="saveBtn">Simpan perubahan</button></div></header>
+      <header class="topbar"><div class="breadcrumbs"><span>Neon</span><span class="slash">/</span><strong>tools</strong></div><div class="top-actions"><span class="read-only"><span class="lock-icon">◈</span> Baca saja</span><button class="button ghost" id="refreshBtn">↻ Muat ulang</button></div></header>
       <section class="workspace">
-        <div class="canvas-toolbar"><div class="canvas-title"><h1 id="diagramTitle">Pilih diagram</h1><span id="tableCount" class="count-pill">0 tabel</span></div><div class="tools"><button id="addTable" class="tool-button" title="Tambah entitas"><span>＋</span> Tabel</button><button id="addRelation" class="tool-button" title="Buat relasi"><span>⌁</span> Relasi</button><span class="tool-divider"></span><button id="zoomOut" class="icon-button" title="Perkecil">−</button><button id="zoomReset" class="zoom-label">100%</button><button id="zoomIn" class="icon-button" title="Perbesar">＋</button><button id="fitCanvas" class="icon-button" title="Pusatkan kanvas">⤢</button></div></div>
-          <div id="canvasWrap" class="canvas-wrap"><div class="canvas-grid"></div><svg id="diagramCanvas" role="img" aria-label="Kanvas diagram ERD"></svg><div class="empty-state" id="emptyState"><div class="empty-icon">⌘</div><h2>Mulai dengan sebuah diagram</h2><p>Pilih diagram di panel kiri atau buat diagram baru.</p><button id="emptyNew" class="button primary">＋ Buat diagram</button></div><div id="toast" class="toast"></div></div>
-        <footer class="canvas-footer"><span><kbd>Drag</kbd> geser tabel <span class="footer-dot">·</span> <kbd>Scroll</kbd> zoom <span class="footer-dot">·</span> <kbd>Space + drag</kbd> pan</span><span id="canvasHint">Neon PostgreSQL</span></footer>
+        <div class="canvas-toolbar"><div class="canvas-title"><div><span class="eyebrow">POSTGRESQL SCHEMA</span><h1 id="schemaTitle">tools</h1></div><span id="tableCount" class="count-pill">Memuat…</span></div><div class="tools"><button id="zoomOut" class="icon-button" title="Perkecil">−</button><button id="zoomReset" class="zoom-label">100%</button><button id="zoomIn" class="icon-button" title="Perbesar">＋</button><button id="fitCanvas" class="icon-button" title="Reset posisi dan zoom">⤢</button></div></div>
+        <div id="canvasWrap" class="canvas-wrap"><div class="canvas-grid"></div><svg id="diagramCanvas" role="img" aria-label="Diagram seluruh tabel pada schema tools"></svg><div class="empty-state" id="emptyState"><div class="empty-icon">⌘</div><h2 id="emptyTitle">Memuat schema tools</h2><p id="emptyMessage">Mengambil tabel dan relasi dari Neon.</p><button id="retryBtn" class="button primary">Coba lagi</button></div><div id="toast" class="toast"></div></div>
+        <footer class="canvas-footer"><span><kbd>Drag</kbd> geser tabel <span class="footer-dot">·</span> <kbd>Scroll</kbd> zoom <span class="footer-dot">·</span> <kbd>Space + drag</kbd> geser kanvas</span><span id="relationCount">Foreign key: 0</span></footer>
       </section>
     </main>
-    <aside class="inspector" id="inspector"><div class="inspector-empty"><div class="inspector-icon">▤</div><strong>Inspector</strong><span>Pilih tabel di kanvas untuk melihat detailnya.</span></div></aside>
+    <aside class="inspector" id="inspector"><div class="inspector-empty"><div class="inspector-icon">▤</div><strong>Detail tabel</strong><span>Pilih tabel di kanvas atau daftar untuk melihat semua kolomnya.</span></div></aside>
   </div>
-  <dialog id="newDialog"><form method="dialog" id="newForm"><div class="dialog-top"><div><small>NEW SCHEMA</small><h2>Diagram baru</h2></div><button class="icon-button" value="cancel" aria-label="Tutup">×</button></div><label for="newTitle">Nama diagram</label><input id="newTitle" maxlength="120" placeholder="Contoh: Toko online" required><p>Diagram baru akan disimpan sebagai baris di Neon.</p><div class="dialog-actions"><button class="button ghost" value="cancel">Batal</button><button class="button primary" id="createBtn" value="default">Buat diagram</button></div></form></dialog>
-  <dialog id="relationDialog"><form method="dialog" id="relationForm"><div class="dialog-top"><div><small>RELATIONSHIP</small><h2>Buat relasi</h2></div><button class="icon-button" value="cancel">×</button></div><label>Tabel asal<select id="relFrom"></select></label><label>Tabel tujuan<select id="relTo"></select></label><label>Label relasi<input id="relLabel" placeholder="mis. 1:N"></label><div class="dialog-actions"><button class="button ghost" value="cancel">Batal</button><button class="button primary" id="createRel" value="default">Tambahkan</button></div></form></dialog>
   <script src="/app.js" defer></script>
 </body>
 </html>
