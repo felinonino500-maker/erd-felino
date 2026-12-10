@@ -293,6 +293,57 @@ function renderInspector() {
     panel.append(item);
   }
 }
+function exportMermaid() {
+  const lines = ['erDiagram'];
+  for (const table of state.tables) {
+    lines.push(`    ${table.name} {`);
+    for (const column of table.columns || []) {
+      const marks = [column.primaryKey ? 'PK' : '', column.foreignKey ? 'FK' : '', column.unique ? 'UK' : ''].filter(Boolean).join(',');
+      lines.push(`        ${column.type || 'text'} ${column.name}${marks ? ` ${marks}` : ''}`);
+    }
+    lines.push('    }');
+  }
+  for (const rel of state.relationships) {
+    const label = rel.sourceColumn || rel.targetColumn || rel.label || 'relation';
+    lines.push(`    ${rel.sourceTable} ||--o{ ${rel.targetTable} : "${String(label).replaceAll('"', '\\"')}"`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+$('#exportDiagram').addEventListener('click', () => {
+  if (!state.tables.length) { toast('Tidak ada ERD untuk diunduh.', true); return; }
+  const blob = new Blob([exportMermaid()], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = `erd-${state.schema || 'diagram'}.mmd`; link.click();
+  URL.revokeObjectURL(url);
+  toast('ERD berhasil diunduh sebagai Mermaid.');
+});
+$('#importDiagram').addEventListener('click', () => $('#diagramFile').click());
+$('#diagramFile').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = file.name.toLowerCase().endsWith('.json') ? parseStoredDiagram(JSON.parse(text)) : parseMermaid(text);
+    if (!parsed.tables.length) throw new Error('File tidak berisi tabel ERD Mermaid atau JSON yang didukung.');
+    state.tables = parsed.tables;
+    state.relationships = parsed.relationships;
+    state.diagramRecord = null;
+    state.selected = '';
+    state.positions = Object.create(null);
+    localStorage.removeItem(`${STORAGE}:${state.schema}`);
+    setConnection(true, 'Diagram lokal · belum disimpan ke Neon');
+    $('#tableCount').textContent = `${state.tables.length} tabel · lokal`;
+    $('#sidebarCount').textContent = state.tables.length;
+    $('#relationCount').textContent = `Foreign key: ${state.relationships.length}`;
+    $('#emptyState').classList.add('hidden');
+    renderList(); renderCanvas(); renderInspector();
+    toast(`Diagram ${file.name} dimuat di browser.`);
+  } catch (error) {
+    toast(`Gagal memuat ERD: ${error.message}`, true);
+  } finally {
+    event.target.value = '';
+  }
+});
 $('#searchInput').addEventListener('input', (event) => { state.search = event.target.value; renderList(); });
 $('#schemaSelect').addEventListener('change', (event) => { state.schema = event.target.value; state.selected = ''; state.tables = []; state.relationships = []; state.pan = { x: 0, y: 0 }; loadPositions(); renderInspector(); loadSchema(); });
 $('#refreshBtn').addEventListener('click', loadSchema);
